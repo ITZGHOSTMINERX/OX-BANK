@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>OX NET | PERMANENT</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&display=swap');
+        body { font-family: 'Space Grotesk', sans-serif; background: #050505; color: white; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .strike { width: 12px; height: 12px; border-radius: 50%; background: #222; transition: 0.3s; }
+        .strike-red { background: #ff0000; box-shadow: 0 0 10px #ff0000; }
+    </style>
+</head>
+<body>
+
+    <div id="gate" class="fixed inset-0 z-[200] bg-black flex flex-col items-center justify-center p-8">
+        <h1 class="text-6xl font-black italic text-yellow-500 mb-10">OX</h1>
+        <div class="w-full max-w-xs space-y-4">
+            <input type="text" id="u" placeholder="USERNAME" class="w-full bg-zinc-900 p-4 rounded-xl outline-none border border-zinc-800 focus:border-yellow-500 text-center uppercase tracking-widest">
+            <input type="password" id="p" placeholder="PASSWORD" class="w-full bg-zinc-900 p-4 rounded-xl outline-none border border-zinc-800 focus:border-yellow-500 text-center">
+            <button onclick="login()" class="w-full bg-yellow-500 text-black font-black py-4 rounded-xl active:scale-95 transition-all">ENTER SYSTEM</button>
+        </div>
+    </div>
+
+    <div id="app" class="hidden min-h-screen p-6">
+        <div class="flex justify-between items-center mb-8">
+            <h2 id="userDisplay" class="text-xl font-bold text-yellow-500 uppercase italic">---</h2>
+            <button id="adminBtn" onclick="openVault()" class="hidden bg-red-600 px-4 py-2 rounded-lg text-xs font-bold">ADMIN PANEL</button>
+        </div>
+
+        <div class="glass rounded-[2rem] p-8 mb-6">
+            <div class="flex justify-between items-center mb-6">
+                <span class="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">1 OX = ₹<span id="rateText">0.50</span></span>
+                <div class="flex gap-2" id="strikeBox">
+                    <div class="strike"></div><div class="strike"></div><div class="strike"></div>
+                </div>
+            </div>
+            
+            <div class="space-y-4">
+                <div class="flex justify-between border-b border-white/5 pb-4">
+                    <span class="text-zinc-400">HAND CASH</span>
+                    <span class="font-bold text-xl"><span id="hand">0</span> OX</span>
+                </div>
+                <div class="flex justify-between border-b border-white/5 pb-4">
+                    <span class="text-zinc-400">BANK VAULT</span>
+                    <span class="font-bold text-xl"><span id="bank">0</span> OX</span>
+                </div>
+                <div class="flex justify-between pt-2">
+                    <span class="text-yellow-500 font-bold">TOTAL INR</span>
+                    <span class="font-black text-2xl text-white">₹<span id="total">0.00</span></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="glass rounded-[2rem] p-6">
+            <h3 class="text-[10px] text-zinc-500 font-bold uppercase mb-4 tracking-widest">Global Rankings</h3>
+            <div id="leaderboard" class="space-y-4 text-xs"></div>
+        </div>
+    </div>
+
+    <div id="vault" class="hidden fixed inset-0 z-[300] bg-zinc-950 p-8 overflow-y-auto">
+        <div class="flex justify-between mb-8">
+            <h2 class="text-2xl font-bold text-red-500 italic uppercase">Vault Control</h2>
+            <button onclick="closeVault()" class="text-zinc-500 font-bold text-xl">✕</button>
+        </div>
+
+        <div class="glass p-6 rounded-2xl mb-4">
+            <p class="text-[10px] text-zinc-500 mb-2 uppercase font-bold">Currency Setting</p>
+            <input type="range" id="slider" min="0.1" max="10" step="0.1" value="0.5" class="w-full accent-yellow-500 mb-2" oninput="document.getElementById('sv').innerText = this.value">
+            <p class="text-center font-bold text-yellow-500">1 OX = ₹<span id="sv">0.5</span></p>
+            <button onclick="updatePrice()" class="w-full bg-yellow-500 text-black py-3 rounded-xl mt-4 font-bold uppercase">Update Global Rate</button>
+        </div>
+
+        <div class="glass p-6 rounded-2xl mb-20">
+            <p class="text-[10px] text-zinc-500 mb-2 uppercase font-bold">Edit Player</p>
+            <select id="userSel" class="w-full bg-zinc-900 p-4 rounded-xl mb-4 uppercase text-white border-none"></select>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <input type="number" id="newHand" placeholder="HAND OX" class="bg-zinc-900 p-4 rounded-xl w-full text-white">
+                <input type="number" id="newBank" placeholder="BANK OX" class="bg-zinc-900 p-4 rounded-xl w-full text-white">
+            </div>
+            <input type="number" id="newWarn" placeholder="WARNINGS (0-3)" class="bg-zinc-900 p-4 rounded-xl w-full mb-4 text-white">
+            <button onclick="saveUser()" class="w-full bg-red-600 py-4 rounded-xl font-bold uppercase tracking-widest">Sync Player Data</button>
+        </div>
+    </div>
+
+    <script>
+        // INITIAL DATA (Used only if storage is empty)
+        let defaultDB = {
+            "kaushal": { p: "ox9191", hand: 4, bank: 0, warn: 0 },
+            "hashik": { p: "ox9191", hand: 0, bank: 0, warn: 0 },
+            "santhosh": { p: "ox9191", hand: 0, bank: 0, warn: 0 },
+            "yashwanth": { p: "ox9191", hand: 0, bank: 0, warn: 0 },
+            "jawahar": { p: "ox9191", hand: 0, bank: 0, warn: 0 },
+            "niranjan": { p: "ox9191", hand: 0, bank: 0, warn: 0 },
+            "adminox": { p: "ripox", hand: 0, bank: 0, warn: 0, admin: true }
+        };
+
+        // LOAD FROM STORAGE OR USE DEFAULT
+        let db = JSON.parse(localStorage.getItem('ox_database')) || defaultDB;
+        let currentRate = parseFloat(localStorage.getItem('ox_rate')) || 0.5;
+        let user = "";
+
+        // SAVE FUNCTION
+        function syncStorage() {
+            localStorage.setItem('ox_database', JSON.stringify(db));
+            localStorage.setItem('ox_rate', currentRate.toString());
+        }
+
+        function login() {
+            let uIn = document.getElementById('u').value.toLowerCase().trim();
+            let pIn = document.getElementById('p').value.trim();
+            if(db[uIn] && db[uIn].p === pIn) {
+                user = uIn;
+                document.getElementById('gate').style.display = 'none';
+                document.getElementById('app').style.display = 'block';
+                if(db[user].admin) document.getElementById('adminBtn').classList.remove('hidden');
+                refresh();
+            } else { alert("ACCESS DENIED"); }
+        }
+
+        function refresh() {
+            let d = db[user];
+            document.getElementById('userDisplay').innerText = user;
+            document.getElementById('hand').innerText = d.hand;
+            document.getElementById('bank').innerText = d.bank;
+            document.getElementById('rateText').innerText = currentRate.toFixed(2);
+            document.getElementById('total').innerText = ((d.hand + d.bank) * currentRate).toFixed(2);
+            
+            // Strikes
+            let dots = document.getElementById('strikeBox').children;
+            for(let i=0; i<3; i++) dots[i].className = i < d.warn ? "strike strike-red" : "strike";
+            
+            // Leaderboard
+            let lb = document.getElementById('leaderboard');
+            lb.innerHTML = "";
+            let sorted = Object.keys(db).filter(k => !db[k].admin).sort((a,b) => (db[b].hand+db[b].bank) - (db[a].hand+db[a].bank));
+            sorted.forEach(name => {
+                lb.innerHTML += `
+                    <div class="flex justify-between items-center glass p-3 rounded-xl mb-2">
+                        <span class="uppercase font-bold">${name}</span>
+                        <div class="text-right">
+                            <span class="block font-bold">${db[name].hand + db[name].bank} OX</span>
+                            <span class="text-[8px] text-red-500 font-bold">${db[name].warn} STRIKES</span>
+                        </div>
+                    </div>`;
+            });
+
+            // Admin Dropdown
+            let sel = document.getElementById('userSel');
+            if(sel.options.length === 0) {
+                Object.keys(db).forEach(name => { if(!db[name].admin) sel.innerHTML += `<option value="${name}">${name.toUpperCase()}</option>`; });
+            }
+            
+            if(d.warn >= 3) document.body.innerHTML = "<div class='h-screen flex items-center justify-center bg-black text-red-600 font-black text-3xl p-10 text-center'>ACCOUNT LOCKED: 3 WARNINGS</div>";
+        }
+
+        function openVault() { document.getElementById('vault').style.display = 'block'; }
+        function closeVault() { document.getElementById('vault').style.display = 'none'; }
+        
+        function updatePrice() {
+            currentRate = parseFloat(document.getElementById('slider').value);
+            syncStorage();
+            refresh();
+            alert("PRICE SYNCED TO STORAGE");
+        }
+
+        function saveUser() {
+            let t = document.getElementById('userSel').value;
+            db[t].hand = parseInt(document.getElementById('newHand').value || 0);
+            db[t].bank = parseInt(document.getElementById('newBank').value || 0);
+            db[t].warn = parseInt(document.getElementById('newWarn').value || 0);
+            syncStorage();
+            refresh();
+            alert("PLAYER UPDATED & SAVED");
+        }
+    </script>
+</body>
+</html>
